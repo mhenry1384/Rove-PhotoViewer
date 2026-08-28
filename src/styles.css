@@ -57,6 +57,8 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 70%;
+  user-select: text;
+  cursor: text;
 }
 
 #counter {

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Windows desktop photo viewer built with Tauri v2 (Rust backend) + Vite (vanilla JS frontend, no framework). It's meant to replace the default Windows Photo Viewer: it's registered as the file-association handler for JPG/PNG/HEIC, opens directly to the double-clicked image, and lets you arrow through the rest of that folder.
+A Windows desktop photo viewer built with Tauri v2 (Rust backend) + Vite (vanilla JS frontend, no framework). It's meant to replace the default Windows Photo Viewer: it's registered as the file-association handler for JPG/PNG/WebP/HEIC, opens directly to the double-clicked image, and lets you arrow through the rest of that folder.
 
 ## Commands
 
@@ -29,7 +29,7 @@ There is no test suite, linter, or formatter configured in this repo.
 ### Startup / navigation flow
 
 - Windows passes the double-clicked file path as `argv[1]`. `run()` reads this once at startup into `AppState.initial_file`.
-- Frontend calls `get_initial_file` once, then `get_images_in_folder(folder)` to get every JPG/PNG/HEIC/HEIF sibling in that same directory, sorted case-insensitively — this list (`images` in `main.js`) is the whole navigation model.
+- Frontend calls `get_initial_file` once, then `get_images_in_folder(folder)` to get every JPG/PNG/WebP/HEIC/HEIF sibling in that same directory, sorted case-insensitively — this list (`images` in `main.js`) is the whole navigation model.
 - Arrow keys call `navigate(delta)`, which wraps the index modulo `images.length` in both directions.
 - Delete calls `trash_file` (via the `trash` crate — recoverable, not a permanent delete) and reindexes; Escape calls `cleanup_temp_files` then closes the window (`core:window:allow-close` permission, granted in `src-tauri/capabilities/default.json`).
 

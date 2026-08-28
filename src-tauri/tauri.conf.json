@@ -54,6 +54,12 @@
         "mimeType": "image/png"
       },
       {
+        "ext": ["webp"],
+        "name": "WebP Image",
+        "description": "WebP Image File",
+        "mimeType": "image/webp"
+      },
+      {
         "ext": ["heic", "heif"],
         "name": "HEIC Image",
         "description": "High Efficiency Image File",
