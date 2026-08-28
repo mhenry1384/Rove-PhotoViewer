@@ -60,6 +60,12 @@
         "mimeType": "image/webp"
       },
       {
+        "ext": ["gif"],
+        "name": "GIF Image",
+        "description": "GIF Image File",
+        "mimeType": "image/gif"
+      },
+      {
         "ext": ["heic", "heif"],
         "name": "HEIC Image",
         "description": "High Efficiency Image File",

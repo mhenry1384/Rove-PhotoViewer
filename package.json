@@ -1,7 +1,7 @@
 {
   "name": "photo-viewer",
   "version": "0.1.0",
-  "description": "A fast photo viewer for JPG and PNG files",
+  "description": "A fast photo viewer for JPG, PNG, HEIC, and GIF files",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

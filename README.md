@@ -1,11 +1,11 @@
 # Photo Viewer
 
-A fast, minimal Windows photo viewer built with [Tauri](https://tauri.app/) — meant as a lightweight replacement for the default Windows Photo Viewer. Register it as the handler for JPG/PNG/HEIC files, double-click an image, and it opens straight to that photo with the rest of the folder ready to browse.
+A fast, minimal Windows photo viewer built with [Tauri](https://tauri.app/) — meant as a lightweight replacement for the default Windows Photo Viewer. Register it as the handler for JPG/PNG/GIF/HEIC files, double-click an image, and it opens straight to that photo with the rest of the folder ready to browse.
 
 ## Features
 
 - Opens directly to the double-clicked image, no library or import step
-- Arrow through every image in the same folder
+- Arrow through every image in the same folder, including animated GIFs
 - HEIC/HEIF support, transparently decoded via Windows Imaging Component (WIC) and displayed like any other photo
 - Background prefetching of upcoming images for snappy navigation
 - Delete key moves the current photo to the Recycle Bin (recoverable, not a permanent delete)
@@ -22,7 +22,7 @@ A fast, minimal Windows photo viewer built with [Tauri](https://tauri.app/) — 
 
 ## Installation
 
-Grab the latest installer from [Releases](../../releases) and run it — `.msi` or the NSIS `-setup.exe` both work. The installer registers Photo Viewer as an option for JPG, JPEG, PNG, HEIC, and HEIF files; set it as your default via *Settings → Apps → Default apps*, or right-click a file → *Open with* → *Choose another app*.
+Grab the latest installer from [Releases](../../releases) and run it — `.msi` or the NSIS `-setup.exe` both work. The installer registers Photo Viewer as an option for JPG, JPEG, PNG, GIF, HEIC, and HEIF files; set it as your default via *Settings → Apps → Default apps*, or right-click a file → *Open with* → *Choose another app*.
 
 ## Development
 
