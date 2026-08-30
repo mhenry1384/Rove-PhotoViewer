@@ -255,6 +255,38 @@ fn trash_file(path: String) -> Result<(), String> {
     trash::delete(&path).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn backup_file(path: String) -> Result<(), String> {
+    let backup_path = backup_path_for(&path)?;
+    std::fs::copy(&path, &backup_path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn restore_file(path: String) -> Result<(), String> {
+    let backup_path = backup_path_for(&path)?;
+    
+    if !Path::new(&backup_path).exists() {
+        return Err("Backup file not found".to_string());
+    }
+    
+    std::fs::copy(&backup_path, &path).map_err(|e| e.to_string())?;
+    std::fs::remove_file(&backup_path).map_err(|e| e.to_string())?;
+    
+    Ok(())
+}
+
+fn backup_path_for(original: &str) -> Result<String, String> {
+    let dir = ensure_temp_dir()?;
+    let mut hasher = DefaultHasher::new();
+    original.hash(&mut hasher);
+    let hash = hasher.finish();
+    Ok(dir
+        .join(format!("{:016x}.backup", hash))
+        .to_string_lossy()
+        .into_owned())
+}
+
 pub fn run() {
     let args: Vec<String> = std::env::args().collect();
     // args[0] is the executable; args[1] (if present) is the file to open
@@ -273,6 +305,8 @@ pub fn run() {
             prefetch_display_paths,
             cleanup_temp_files,
             trash_file,
+            backup_file,
+            restore_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

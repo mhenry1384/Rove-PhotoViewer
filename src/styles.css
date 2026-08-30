@@ -66,6 +66,36 @@ body {
   margin-left: 8px;
 }
 
+#version {
+  flex-shrink: 0;
+  margin-left: 12px;
+  opacity: 0.6;
+  font-size: 11px;
+}
+
+#right-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+#undo-link {
+  color: #5c9fff;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 12px;
+  user-select: none;
+}
+
+#undo-link:hover {
+  color: #7ba8ff;
+}
+
+#undo-link.hidden {
+  display: none;
+}
+
 #no-image {
   position: absolute;
   top: 50%;

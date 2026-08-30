@@ -1,13 +1,17 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getVersion } from "@tauri-apps/api/app";
 
 let images = [];
 let currentIndex = -1;
 let toastTimer = null;
+let deletedFiles = []; // Stack of [path, name] tuples
 
 const photo = document.getElementById("photo");
 const filenameEl = document.getElementById("filename");
 const counterEl = document.getElementById("counter");
+const undoLink = document.getElementById("undo-link");
+const versionEl = document.getElementById("version");
 const noImageEl = document.getElementById("no-image");
 const toastEl = document.getElementById("toast");
 
@@ -49,6 +53,14 @@ async function displayImage(filePath) {
 
 const PREFETCH_COUNT = 10;
 
+function updateUndoLinkVisibility() {
+  if (deletedFiles.length > 0) {
+    undoLink.classList.remove("hidden");
+  } else {
+    undoLink.classList.add("hidden");
+  }
+}
+
 function prefetchUpcoming() {
   if (images.length === 0) return;
   const upcoming = [];
@@ -80,12 +92,25 @@ async function trashCurrent() {
   images.splice(currentIndex, 1);
 
   try {
+    // Backup the file before trashing
+    await invoke("backup_file", { path: pathToDelete });
+  } catch (err) {
+    images.splice(currentIndex, 0, pathToDelete);
+    showToast(`Could not backup file: ${err}`);
+    return;
+  }
+
+  try {
     await invoke("trash_file", { path: pathToDelete });
   } catch (err) {
     images.splice(currentIndex, 0, pathToDelete);
     showToast(`Could not delete: ${err}`);
     return;
   }
+
+  // Add to undo stack
+  deletedFiles.push([pathToDelete, name]);
+  updateUndoLinkVisibility();
 
   showToast(`Moved to trash: ${name}`);
 
@@ -112,6 +137,40 @@ async function trashCurrent() {
   }
 }
 
+async function undo() {
+  if (deletedFiles.length === 0) return;
+
+  const [pathToRestore, name] = deletedFiles.pop();
+
+  try {
+    await invoke("restore_file", { path: pathToRestore });
+    
+    // Re-read the folder to update images list
+    const folder = getFolder(pathToRestore);
+    images = await invoke("get_images_in_folder", { folder });
+
+    // Find the restored file in the new list
+    const restoredIndex = images.findIndex(
+      (img) => img.replace(/\\/g, "/").toLowerCase() === pathToRestore.replace(/\\/g, "/").toLowerCase()
+    );
+    
+    if (restoredIndex !== -1) {
+      currentIndex = restoredIndex;
+      await displayImage(images[currentIndex]);
+      prefetchUpcoming();
+      showToast(`Restored: ${name}`);
+    } else {
+      showToast("Failed to find restored image");
+    }
+  } catch (err) {
+    // Put it back in the stack if restore fails
+    deletedFiles.push([pathToRestore, name]);
+    showToast(`Failed to restore: ${err}`);
+  }
+
+  updateUndoLinkVisibility();
+}
+
 document.addEventListener("keydown", async (e) => {
   if (e.repeat) return;
   switch (e.key) {
@@ -128,6 +187,13 @@ document.addEventListener("keydown", async (e) => {
     case "Delete":
       await trashCurrent();
       break;
+    case "z":
+    case "Z":
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        await undo();
+      }
+      break;
     case "Escape":
       invoke("cleanup_temp_files").catch(() => {});
       await getCurrentWindow().close();
@@ -135,7 +201,20 @@ document.addEventListener("keydown", async (e) => {
   }
 });
 
+undoLink.addEventListener("click", (e) => {
+  e.preventDefault();
+  undo();
+});
+
 async function initialize() {
+  // Load and display version
+  try {
+    const version = await getVersion();
+    versionEl.textContent = `v${version}`;
+  } catch {
+    versionEl.textContent = "";
+  }
+
   const initialFile = await invoke("get_initial_file");
 
   if (!initialFile) {
