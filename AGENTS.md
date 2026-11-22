@@ -62,3 +62,9 @@ WebView2 can't render HEIC natively, so it's decoded on the Rust side using the 
 
 - `assetProtocol.scope` in `tauri.conf.json` is intentionally wide open (`["**"]`) so `convertFileSrc` can serve both original image paths and the temp HEIC-conversion cache. Don't narrow this without accounting for the temp directory.
 - `security.csp` is `null` (disabled).
+
+## Debug Builds
+
+- Don't build debug versions (`pnpm tauri dev`, `cargo build`, `cargo run`, or anything else that
+  writes to `src-tauri/target/debug/`) unless the user explicitly asks for one, or you need a debug
+  build to track down an issue. Use release builds otherwise.
