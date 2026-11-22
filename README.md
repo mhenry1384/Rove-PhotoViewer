@@ -33,15 +33,15 @@ Grab the latest installer from [Releases](../../releases) and run it — `.msi` 
 Requires [Node.js](https://nodejs.org/) and the [Rust toolchain](https://www.rust-lang.org/tools/install) (plus the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for Windows).
 
 ```sh
-npm install
-npm run tauri dev
+pnpm install
+pnpm tauri dev
 ```
 
 Other commands:
 
-- `npm run dev` — Vite dev server only (frontend hot-reload in a browser tab; no Tauri window)
-- `npm run build` — Vite production build only, writes `dist/`
-- `npm run tauri build` — full release build; produces NSIS and MSI installers under `src-tauri/target/release/bundle/`
+- `pnpm dev` — Vite dev server only (frontend hot-reload in a browser tab; no Tauri window)
+- `pnpm build` — Vite production build only, writes `dist/`
+- `pnpm tauri build` — full release build; produces NSIS and MSI installers under `src-tauri/target/release/bundle/`
 
 > File associations are only written to the Windows registry when a generated installer is *run* — building or running in dev mode doesn't touch them. See `CLAUDE.md` for more on the architecture and this caveat.
 

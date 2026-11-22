@@ -22,7 +22,7 @@ if ($running.Count) {
 
 Push-Location $root
 try {
-  npm run tauri build -- --no-bundle
+  pnpm tauri build --no-bundle
   $buildOk = $LASTEXITCODE -eq 0
 } finally {
   Pop-Location

@@ -8,32 +8,32 @@ A Windows desktop photo viewer built with Tauri v2 (Rust backend) + Vite (vanill
 
 ## Commands
 
-- `npm run dev` — Vite dev server only (frontend hot-reload in a browser tab; no Tauri window, no Rust commands available).
-- `npm run tauri dev` — full dev run: starts Vite and launches the actual Tauri window with hot reload. To simulate opening a file via file association, pass a path after a double `--` (one for npm, one for the Tauri CLI): `npm run tauri dev -- -- "C:\path\to\file.jpg"`.
-- `npm run build` — Vite production build only, writes `dist/`.
-- `npm run tauri build` — full release build: compiles Rust in release mode, then produces NSIS (`.exe`) and MSI installers under `src-tauri/target/release/bundle/`.
+- `pnpm dev` — Vite dev server only (frontend hot-reload in a browser tab; no Tauri window, no Rust commands available).
+- `pnpm tauri dev` — full dev run: starts Vite and launches the actual Tauri window with hot reload. To simulate opening a file via file association, pass a path after `--`: `pnpm tauri dev -- "C:\path\to\file.jpg"`.
+- `pnpm build` — Vite production build only, writes `dist/`.
+- `pnpm tauri build` — full release build: compiles Rust in release mode, then produces NSIS (`.exe`) and MSI installers under `src-tauri/target/release/bundle/`.
 - `cargo check` / `cargo build` (run from `src-tauri/`) — fast Rust-only compile check without going through the Tauri CLI or bundling.
-- `npm run bump-version` — increments the app version (see below).
+- `pnpm bump-version` — increments the app version (see below).
 
 There is no test suite, linter, or formatter configured in this repo.
 
 ### Do not build installers unless explicitly asked
 
-When asked for a release build, run `npm run release` ([scripts/release.ps1](scripts/release.ps1)). It runs `npm run tauri build -- --no-bundle`, which produces only `src-tauri/target/release/photo-viewer.exe`. Only run plain `npm run tauri build` (which also produces the NSIS/MSI installers) when the user explicitly asks for an installer. Never run an installer yourself.
+When asked for a release build, run `pnpm release` ([scripts/release.ps1](scripts/release.ps1)). It runs `pnpm tauri build --no-bundle`, which produces only `src-tauri/target/release/photo-viewer.exe`. Only run plain `pnpm tauri build` (which also produces the NSIS/MSI installers) when the user explicitly asks for an installer. Never run an installer yourself.
 
 ### The release exe *is* the installed app
 
-The user's Start menu shortcut (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Rove PhotoViewer.lnk`) and the file-association open commands (`HKCU\Software\Classes\{JPEG,PNG,GIF,WebP,HEIC} Image\shell\open\command`, plus `Applications\photo-viewer.exe`) point directly at `src-tauri\target\release\photo-viewer.exe`, so every release build immediately becomes the app they use. Windows locks a running exe, so a build fails if a viewer is open. `npm run release` handles that: it closes any running instance of that exe, builds, then relaunches each closed instance with the same file it had open. Running an installer would repoint the shortcut and associations back at `%LOCALAPPDATA%\Rove PhotoViewer\`, which is one more reason not to run installers.
+The user's Start menu shortcut (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Rove PhotoViewer.lnk`) and the file-association open commands (`HKCU\Software\Classes\{JPEG,PNG,GIF,WebP,HEIC} Image\shell\open\command`, plus `Applications\photo-viewer.exe`) point directly at `src-tauri\target\release\photo-viewer.exe`, so every release build immediately becomes the app they use. Windows locks a running exe, so a build fails if a viewer is open. `pnpm release` handles that: it closes any running instance of that exe, builds, then relaunches each closed instance with the same file it had open. Running an installer would repoint the shortcut and associations back at `%LOCALAPPDATA%\Rove PhotoViewer\`, which is one more reason not to run installers.
 
 ### Versioning: bump before every release build with uncommitted changes
 
-The app version is a single integer (shown in the UI as `v5`, `v6`, …). Because Tauri/MSI require semver, it's stored as `N.0.0` in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` — `npm run bump-version` keeps all three in sync. The frontend displays only the major component.
+The app version is a single integer (shown in the UI as `v5`, `v6`, …). Because Tauri/MSI require semver, it's stored as `N.0.0` in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` — `pnpm bump-version` keeps all three in sync. The frontend displays only the major component.
 
-**Before running `npm run tauri build`, check `git status`: if there are any uncommitted source changes, run `npm run bump-version` first.** Don't bump if the working tree is clean (rebuilding an already-committed version), and only bump once per batch of changes, not on each rebuild of the same uncommitted changes.
+**Before running `pnpm tauri build`, check `git status`: if there are any uncommitted source changes, run `pnpm bump-version` first.** Don't bump if the working tree is clean (rebuilding an already-committed version), and only bump once per batch of changes, not on each rebuild of the same uncommitted changes.
 
 ### Important: file associations only update via the installer
 
-`bundle.fileAssociations` in `src-tauri/tauri.conf.json` is only written to the Windows registry when the generated installer is *run* — `cargo build` or `npm run tauri dev` never touch it. If you add/change an extension association, you must `npm run tauri build` and then actually run the resulting `Rove PhotoViewer_*-setup.exe` (or `.msi`) for Explorer's right-click "Open with" list to reflect it.
+`bundle.fileAssociations` in `src-tauri/tauri.conf.json` is only written to the Windows registry when the generated installer is *run* — `cargo build` or `pnpm tauri dev` never touch it. If you add/change an extension association, you must `pnpm tauri build` and then actually run the resulting `Rove PhotoViewer_*-setup.exe` (or `.msi`) for Explorer's right-click "Open with" list to reflect it.
 
 ## Architecture
 
