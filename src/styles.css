@@ -21,17 +21,26 @@ body {
 
 #image-container {
   flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
   position: relative;
+  touch-action: none;
+}
+
+#image-container.pannable {
+  cursor: grab;
+}
+
+#image-container.panning {
+  cursor: grabbing;
 }
 
 #photo {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  max-height: none;
+  transform-origin: 0 0;
   display: none;
 }
 
@@ -53,10 +62,11 @@ body {
 }
 
 #filename {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 70%;
   user-select: text;
   cursor: text;
 }
@@ -73,7 +83,52 @@ body {
   font-size: 11px;
 }
 
+#zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin: 0 16px;
+}
+
+#zoom-controls.hidden {
+  display: none;
+}
+
+#zoom-controls button {
+  width: 18px;
+  height: 18px;
+  line-height: 16px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 3px;
+  color: #aaa;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+#zoom-controls button:hover {
+  background-color: #2a2a2a;
+  color: #e0e0e0;
+}
+
+#zoom-slider {
+  width: 140px;
+  height: 4px;
+  accent-color: #5c9fff;
+  cursor: pointer;
+}
+
+#zoom-label {
+  width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 #right-section {
+  flex: 1;
+  justify-content: flex-end;
   display: flex;
   align-items: center;
   gap: 12px;

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Photo Viewer</title>
+    <title>Rove PhotoViewer</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -13,6 +13,12 @@
       </div>
       <div id="info-bar">
         <span id="filename"></span>
+        <div id="zoom-controls" class="hidden">
+          <button id="zoom-out" type="button" title="Zoom out">&minus;</button>
+          <input id="zoom-slider" type="range" min="0" max="1000" value="0" title="Zoom" />
+          <button id="zoom-in" type="button" title="Zoom in">+</button>
+          <span id="zoom-label"></span>
+        </div>
         <div id="right-section">
           <a id="undo-link" href="#" class="hidden">undo</a>
           <span id="counter"></span>

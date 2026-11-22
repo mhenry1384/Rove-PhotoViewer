@@ -14,6 +14,23 @@ const undoLink = document.getElementById("undo-link");
 const versionEl = document.getElementById("version");
 const noImageEl = document.getElementById("no-image");
 const toastEl = document.getElementById("toast");
+const container = document.getElementById("image-container");
+const zoomControls = document.getElementById("zoom-controls");
+const zoomSlider = document.getElementById("zoom-slider");
+const zoomLabel = document.getElementById("zoom-label");
+const zoomInBtn = document.getElementById("zoom-in");
+const zoomOutBtn = document.getElementById("zoom-out");
+
+// Zoom state. `scale` is relative to the image's natural pixel size; `tx`/`ty`
+// is the image's top-left corner in container coordinates.
+const MAX_ZOOM_FACTOR = 10; // max zoom as a multiple of the fit-to-window scale
+const ZOOM_STEP = 1.25;
+let natW = 0;
+let natH = 0;
+let scale = 1;
+let tx = 0;
+let ty = 0;
+let fitted = true; // track window resizes while showing the whole photo
 
 function showToast(message, duration = 2000) {
   if (toastTimer) clearTimeout(toastTimer);
@@ -42,14 +59,189 @@ async function displayImage(filePath) {
     photo.src = url;
   });
 
+  natW = photo.naturalWidth;
+  natH = photo.naturalHeight;
+  photo.style.width = `${natW}px`;
+  photo.style.height = `${natH}px`;
+  resetZoom();
   photo.classList.add("loaded");
+  zoomControls.classList.remove("hidden");
   noImageEl.style.display = "none";
 
   const name = getBasename(filePath);
   filenameEl.textContent = name;
   counterEl.textContent = `${currentIndex + 1} / ${images.length}`;
-  document.title = `${name} — Photo Viewer`;
+  document.title = `${name} — Rove PhotoViewer`;
 }
+
+// --- Zoom & pan ---
+
+// The smallest allowed scale is the one where the whole photo just fits, so
+// there's never blank space on both axes at once.
+function minScale() {
+  if (!natW || !natH) return 1;
+  return Math.max(1e-3, Math.min(container.clientWidth / natW, container.clientHeight / natH));
+}
+
+function maxScale() {
+  return Math.max(minScale() * MAX_ZOOM_FACTOR, 4);
+}
+
+// Center the photo on any axis where it's smaller than the window; otherwise
+// keep its edges from pulling inside the window.
+function clampPan() {
+  const cw = container.clientWidth;
+  const ch = container.clientHeight;
+  const w = natW * scale;
+  const h = natH * scale;
+  tx = w <= cw ? (cw - w) / 2 : Math.min(0, Math.max(cw - w, tx));
+  ty = h <= ch ? (ch - h) / 2 : Math.min(0, Math.max(ch - h, ty));
+}
+
+function applyTransform() {
+  clampPan();
+  photo.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+
+  const lo = minScale();
+  const hi = maxScale();
+  zoomSlider.value = String(Math.round((Math.log(scale / lo) / Math.log(hi / lo)) * 1000));
+  zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+
+  const pannable =
+    natW * scale > container.clientWidth + 0.5 || natH * scale > container.clientHeight + 0.5;
+  container.classList.toggle("pannable", pannable);
+}
+
+function resetZoom() {
+  scale = minScale();
+  fitted = true;
+  applyTransform();
+}
+
+// Zoom to `newScale`, keeping the point (cx, cy) in container coordinates fixed.
+function zoomTo(newScale, cx = container.clientWidth / 2, cy = container.clientHeight / 2) {
+  if (!natW) return;
+  newScale = Math.min(maxScale(), Math.max(minScale(), newScale));
+  const px = (cx - tx) / scale;
+  const py = (cy - ty) / scale;
+  scale = newScale;
+  tx = cx - px * scale;
+  ty = cy - py * scale;
+  fitted = scale <= minScale() + 1e-9;
+  applyTransform();
+}
+
+function containerPoint(e) {
+  const rect = container.getBoundingClientRect();
+  return [e.clientX - rect.left, e.clientY - rect.top];
+}
+
+zoomSlider.addEventListener("input", () => {
+  const lo = minScale();
+  const hi = maxScale();
+  zoomTo(lo * Math.pow(hi / lo, Number(zoomSlider.value) / 1000));
+});
+// Don't let the focused slider swallow arrow keys meant for navigation
+zoomSlider.addEventListener("change", () => zoomSlider.blur());
+
+zoomInBtn.addEventListener("click", () => {
+  zoomTo(scale * ZOOM_STEP);
+  zoomInBtn.blur();
+});
+zoomOutBtn.addEventListener("click", () => {
+  zoomTo(scale / ZOOM_STEP);
+  zoomOutBtn.blur();
+});
+
+// Touchpad pinch arrives as a ctrl+wheel event; plain wheel/two-finger
+// scroll pans when zoomed in. Listening on window (not just the container)
+// and always preventing default keeps WebView2's built-in page zoom — which
+// has to be enabled (zoomHotkeysEnabled) for pinch events to reach us — from
+// ever kicking in.
+window.addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    if (!natW) return;
+    if (e.ctrlKey) {
+      const [cx, cy] = containerPoint(e);
+      zoomTo(scale * Math.exp(-e.deltaY * 0.01), cx, cy);
+    } else {
+      tx -= e.deltaX;
+      ty -= e.deltaY;
+      applyTransform();
+    }
+  },
+  { passive: false }
+);
+
+// Drag to pan with one pointer; pinch with two (touchscreen).
+const pointers = new Map();
+let lastPinchDist = 0;
+
+function pinchInfo() {
+  const [a, b] = [...pointers.values()];
+  return {
+    dist: Math.hypot(a.x - b.x, a.y - b.y),
+    mid: [(a.x + b.x) / 2, (a.y + b.y) / 2],
+  };
+}
+
+container.addEventListener("pointerdown", (e) => {
+  if (!natW || (e.pointerType === "mouse" && e.button !== 0)) return;
+  const [x, y] = containerPoint(e);
+  pointers.set(e.pointerId, { x, y });
+  container.setPointerCapture(e.pointerId);
+  if (pointers.size === 2) lastPinchDist = pinchInfo().dist;
+  if (container.classList.contains("pannable")) container.classList.add("panning");
+});
+
+container.addEventListener("pointermove", (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  const [x, y] = containerPoint(e);
+
+  if (pointers.size === 1) {
+    tx += x - prev.x;
+    ty += y - prev.y;
+    pointers.set(e.pointerId, { x, y });
+    applyTransform();
+  } else if (pointers.size === 2) {
+    pointers.set(e.pointerId, { x, y });
+    const { dist, mid } = pinchInfo();
+    if (lastPinchDist > 0) zoomTo(scale * (dist / lastPinchDist), mid[0], mid[1]);
+    lastPinchDist = dist;
+  }
+});
+
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) lastPinchDist = 0;
+  if (pointers.size === 0) container.classList.remove("panning");
+}
+container.addEventListener("pointerup", endPointer);
+container.addEventListener("pointercancel", endPointer);
+
+// Double-click toggles between fit-to-window and actual size (or 2x fit for
+// small photos) centered on the cursor.
+container.addEventListener("dblclick", (e) => {
+  if (!natW) return;
+  if (fitted) {
+    const [cx, cy] = containerPoint(e);
+    zoomTo(Math.max(1, minScale() * 2), cx, cy);
+  } else {
+    resetZoom();
+  }
+});
+
+window.addEventListener("resize", () => {
+  if (!natW) return;
+  if (fitted) {
+    resetZoom();
+  } else {
+    zoomTo(scale);
+  }
+});
 
 const PREFETCH_COUNT = 10;
 
@@ -117,10 +309,11 @@ async function trashCurrent() {
   if (images.length === 0) {
     photo.classList.remove("loaded");
     photo.src = "";
+    zoomControls.classList.add("hidden");
     filenameEl.textContent = "";
     counterEl.textContent = "";
     noImageEl.style.display = "block";
-    document.title = "Photo Viewer";
+    document.title = "Rove PhotoViewer";
     currentIndex = -1;
     return;
   }
@@ -172,6 +365,10 @@ async function undo() {
 }
 
 document.addEventListener("keydown", async (e) => {
+  // Block WebView2's Ctrl+/Ctrl-/Ctrl+0 page zoom; our own zoom handles these keys
+  if ((e.ctrlKey || e.metaKey) && ["+", "=", "-", "_", "0"].includes(e.key)) {
+    e.preventDefault();
+  }
   if (e.repeat) return;
   switch (e.key) {
     case "ArrowRight":
@@ -186,6 +383,16 @@ document.addEventListener("keydown", async (e) => {
       break;
     case "Delete":
       await trashCurrent();
+      break;
+    case "+":
+    case "=":
+      zoomTo(scale * ZOOM_STEP);
+      break;
+    case "-":
+      zoomTo(scale / ZOOM_STEP);
+      break;
+    case "0":
+      if (natW) resetZoom();
       break;
     case "z":
     case "Z":
@@ -210,7 +417,7 @@ async function initialize() {
   // Load and display version
   try {
     const version = await getVersion();
-    versionEl.textContent = `v${version}`;
+    versionEl.textContent = `v${version.split(".")[0]}`;
   } catch {
     versionEl.textContent = "";
   }

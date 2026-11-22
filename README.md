@@ -1,4 +1,4 @@
-# Photo Viewer
+# Rove PhotoViewer
 
 A fast, minimal Windows photo viewer built with [Tauri](https://tauri.app/) — meant as a lightweight replacement for the default Windows Photo Viewer. Register it as the handler for JPG/PNG/GIF/HEIC files, double-click an image, and it opens straight to that photo with the rest of the folder ready to browse.
 
@@ -8,6 +8,7 @@ A fast, minimal Windows photo viewer built with [Tauri](https://tauri.app/) — 
 - Arrow through every image in the same folder, including animated GIFs
 - HEIC/HEIF support, transparently decoded via Windows Imaging Component (WIC) and displayed like any other photo
 - Background prefetching of upcoming images for snappy navigation
+- Zoom slider in the bottom bar, touchpad pinch-to-zoom, and Ctrl+mouse wheel zoom; drag with the hand cursor to pan when zoomed in
 - Delete key moves the current photo to the Recycle Bin (recoverable, not a permanent delete)
 - Escape closes the window
 
@@ -17,12 +18,15 @@ A fast, minimal Windows photo viewer built with [Tauri](https://tauri.app/) — 
 | --- | --- |
 | `→` / `↓` | Next image |
 | `←` / `↑` | Previous image |
+| `+` / `-` | Zoom in / out |
+| `0` | Fit to window |
+| Double-click | Toggle fit / zoomed in |
 | `Delete` | Move current image to Recycle Bin |
 | `Escape` | Close |
 
 ## Installation
 
-Grab the latest installer from [Releases](../../releases) and run it — `.msi` or the NSIS `-setup.exe` both work. The installer registers Photo Viewer as an option for JPG, JPEG, PNG, GIF, HEIC, and HEIF files; set it as your default via *Settings → Apps → Default apps*, or right-click a file → *Open with* → *Choose another app*.
+Grab the latest installer from [Releases](../../releases) and run it — `.msi` or the NSIS `-setup.exe` both work. The installer registers Rove PhotoViewer as an option for JPG, JPEG, PNG, GIF, HEIC, and HEIF files; set it as your default via *Settings → Apps → Default apps*, or right-click a file → *Open with* → *Choose another app*.
 
 ## Development
 
