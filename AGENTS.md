@@ -1,6 +1,6 @@
-# AGENTS.md
+# Rove PhotoViewer
 
-This file provides guidance to AI coding agents (Claude Code, etc.) when working with code in this repository.
+Read and follow the shared rules in [../../dotfiles/AGENTS.md](../../dotfiles/AGENTS.md) first (git, release builds, version bumps, installers, debug builds). This file only has what is specific to this project.
 
 ## What this is
 
@@ -17,19 +17,17 @@ A Windows desktop photo viewer built with Tauri v2 (Rust backend) + Vite (vanill
 
 There is no test suite, linter, or formatter configured in this repo.
 
-### Do not build installers unless explicitly asked
+### Release builds
 
-When asked for a release build, run `pnpm release` ([scripts/release.ps1](scripts/release.ps1)). It runs `pnpm tauri build --no-bundle`, which produces only `src-tauri/target/release/photo-viewer.exe`. Only run plain `pnpm tauri build` (which also produces the NSIS/MSI installers) when the user explicitly asks for an installer. Never run an installer yourself.
+Do release builds with `pnpm release` ([scripts/release.ps1](scripts/release.ps1)). It runs `pnpm tauri build --no-bundle`, which produces only `src-tauri/target/release/photo-viewer.exe`.
 
 ### The release exe *is* the installed app
 
 The user's Start menu shortcut (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Rove PhotoViewer.lnk`) and the file-association open commands (`HKCU\Software\Classes\{JPEG,PNG,GIF,WebP,HEIC} Image\shell\open\command`, plus `Applications\photo-viewer.exe`) point directly at `src-tauri\target\release\photo-viewer.exe`, so every release build immediately becomes the app they use. Windows locks a running exe, so a build fails if a viewer is open. `pnpm release` handles that: it closes any running instance of that exe, builds, then relaunches each closed instance with the same file it had open. Running an installer would repoint the shortcut and associations back at `%LOCALAPPDATA%\Rove PhotoViewer\`, which is one more reason not to run installers.
 
-### Versioning: bump before every release build with uncommitted changes
+### Versioning
 
-The app version is a single integer (shown in the UI as `v5`, `v6`, …). Because Tauri/MSI require semver, it's stored as `N.0.0` in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` — `pnpm bump-version` keeps all three in sync. The frontend displays only the major component.
-
-**Before running `pnpm tauri build`, check `git status`: if there are any uncommitted source changes, run `pnpm bump-version` first.** Don't bump if the working tree is clean (rebuilding an already-committed version), and only bump once per batch of changes, not on each rebuild of the same uncommitted changes.
+Version scheme: single integer (`vN`, stored as `N.0.0`); the frontend displays only the major component. Bump with `pnpm bump-version`, which keeps `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` in sync.
 
 ### Important: file associations only update via the installer
 
@@ -62,9 +60,3 @@ WebView2 can't render HEIC natively, so it's decoded on the Rust side using the 
 
 - `assetProtocol.scope` in `tauri.conf.json` is intentionally wide open (`["**"]`) so `convertFileSrc` can serve both original image paths and the temp HEIC-conversion cache. Don't narrow this without accounting for the temp directory.
 - `security.csp` is `null` (disabled).
-
-## Debug Builds
-
-- Don't build debug versions (`pnpm tauri dev`, `cargo build`, `cargo run`, or anything else that
-  writes to `src-tauri/target/debug/`) unless the user explicitly asks for one, or you need a debug
-  build to track down an issue. Use release builds otherwise.

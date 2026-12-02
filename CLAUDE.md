@@ -1,5 +1,2 @@
-# CLAUDE.md
-
-All project guidance for AI agents lives in [AGENTS.md](AGENTS.md).
-
+@../../dotfiles/AGENTS.md
 @AGENTS.md
