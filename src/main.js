@@ -48,16 +48,48 @@ function getFolder(filePath) {
   return normalized.substring(0, normalized.lastIndexOf("/"));
 }
 
+const FADE_MS = 150;
+let loadToken = 0; // lets a newer navigation cancel an older, still-loading one
+
+function removeGhosts() {
+  container.querySelectorAll(".ghost").forEach((g) => g.remove());
+}
+
 async function displayImage(filePath) {
-  photo.classList.remove("loaded");
+  const token = ++loadToken;
   const displayPath = await invoke("get_display_path", { filePath });
+  if (token !== loadToken) return;
   const url = convertFileSrc(displayPath);
 
-  await new Promise((resolve, reject) => {
-    photo.onload = resolve;
-    photo.onerror = reject;
-    photo.src = url;
-  });
+  // Decode off-screen first so the outgoing photo stays up while loading
+  // and a failed load leaves it untouched.
+  const preload = new Image();
+  preload.src = url;
+  await preload.decode();
+  if (token !== loadToken) return;
+
+  // Crossfade: a copy of the outgoing photo fades out underneath while the
+  // new one fades in on top.
+  removeGhosts();
+  const hadPhoto = photo.classList.contains("loaded");
+  if (hadPhoto) {
+    const ghost = photo.cloneNode(false);
+    ghost.removeAttribute("id");
+    ghost.classList.add("ghost");
+    container.insertBefore(ghost, photo);
+    ghost
+      .animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: "forwards" })
+      .finished.then(() => ghost.remove(), () => {});
+  }
+
+  photo.style.opacity = "0";
+  photo.src = url;
+  try {
+    await photo.decode();
+  } finally {
+    if (token === loadToken) photo.style.opacity = "";
+  }
+  if (token !== loadToken) return;
 
   natW = photo.naturalWidth;
   natH = photo.naturalHeight;
@@ -65,6 +97,7 @@ async function displayImage(filePath) {
   photo.style.height = `${natH}px`;
   resetZoom();
   photo.classList.add("loaded");
+  photo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
   zoomControls.classList.remove("hidden");
   noImageEl.style.display = "none";
 
@@ -307,6 +340,8 @@ async function trashCurrent() {
   showToast(`Moved to trash: ${name}`);
 
   if (images.length === 0) {
+    loadToken++;
+    removeGhosts();
     photo.classList.remove("loaded");
     photo.src = "";
     zoomControls.classList.add("hidden");

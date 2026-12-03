@@ -1,6 +1,6 @@
 {
   "name": "photo-viewer",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "description": "A fast photo viewer for JPG, PNG, HEIC, and GIF files",
   "scripts": {
     "dev": "vite",
