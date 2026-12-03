@@ -20,6 +20,19 @@ const zoomSlider = document.getElementById("zoom-slider");
 const zoomLabel = document.getElementById("zoom-label");
 const zoomInBtn = document.getElementById("zoom-in");
 const zoomOutBtn = document.getElementById("zoom-out");
+const video = document.getElementById("video");
+const flashEl = document.getElementById("flash");
+const videoControls = document.getElementById("video-controls");
+const playBtn = document.getElementById("play-btn");
+const seekSlider = document.getElementById("seek-slider");
+const timeLabel = document.getElementById("time-label");
+const speedBtn = document.getElementById("speed-btn");
+const speedMenu = document.getElementById("speed-menu");
+const shotBtn = document.getElementById("shot-btn");
+
+// The element currently on screen (the <img> or the <video>); zoom and pan
+// apply to whichever it is.
+let media = photo;
 
 // Zoom state. `scale` is relative to the image's natural pixel size; `tx`/`ty`
 // is the image's top-left corner in container coordinates.
@@ -55,6 +68,123 @@ function removeGhosts() {
   container.querySelectorAll(".ghost").forEach((g) => g.remove());
 }
 
+function isVideo(filePath) {
+  return /\.mp4$/i.test(filePath);
+}
+
+// Leave a copy of the outgoing photo fading out underneath whatever comes next.
+function fadeOutPhoto() {
+  removeGhosts();
+  if (!photo.classList.contains("loaded")) return;
+  const ghost = photo.cloneNode(false);
+  ghost.removeAttribute("id");
+  ghost.classList.add("ghost");
+  container.insertBefore(ghost, photo);
+  ghost
+    .animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: "forwards" })
+    .finished.then(() => ghost.remove(), () => {});
+}
+
+function hidePhoto() {
+  photo.classList.remove("loaded");
+  photo.removeAttribute("src");
+}
+
+// Stop playback and let go of the file (so it can be trashed, for instance).
+function stopVideo() {
+  closeSpeedMenu();
+  if (!video.classList.contains("loaded") && !video.getAttribute("src")) return;
+  video.pause();
+  video.classList.remove("loaded");
+  video.removeAttribute("src");
+  video.load();
+  videoControls.classList.add("hidden");
+}
+
+function showFileInfo(filePath) {
+  const name = getBasename(filePath);
+  filenameEl.textContent = name;
+  counterEl.textContent = `${currentIndex + 1} / ${images.length}`;
+  document.title = `${name} — Rove PhotoViewer`;
+}
+
+function showNothing() {
+  loadToken++;
+  removeGhosts();
+  stopVideo();
+  hidePhoto();
+  natW = 0;
+  zoomControls.classList.add("hidden");
+  filenameEl.textContent = "";
+  counterEl.textContent = "";
+  noImageEl.style.display = "block";
+  document.title = "Rove PhotoViewer";
+}
+
+async function displayMedia(filePath) {
+  if (isVideo(filePath)) {
+    await displayVideo(filePath);
+  } else {
+    await displayImage(filePath);
+  }
+}
+
+// Settles on the next loaded or failed video. If a newer load replaces this
+// one, it settles with that one instead and the caller's token check bails out.
+function waitForVideo() {
+  return new Promise((resolve, reject) => {
+    const done = (fn) => (arg) => {
+      video.removeEventListener("loadeddata", onLoad);
+      video.removeEventListener("error", onError);
+      fn(arg);
+    };
+    const onLoad = done(resolve);
+    const onError = done(() => {
+      const err = video.error;
+      reject(
+        new Error(
+          err && err.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
+            ? "Can't play this video (its codec isn't supported)"
+            : "Failed to load video"
+        )
+      );
+    });
+    video.addEventListener("loadeddata", onLoad);
+    video.addEventListener("error", onError);
+  });
+}
+
+async function displayVideo(filePath) {
+  const token = ++loadToken;
+  closeSpeedMenu();
+  video.pause();
+  video.classList.remove("loaded");
+  video.src = convertFileSrc(filePath);
+  await waitForVideo();
+  if (token !== loadToken) return;
+  video.playbackRate = playbackRate;
+
+  fadeOutPhoto();
+  hidePhoto();
+
+  media = video;
+  natW = video.videoWidth;
+  natH = video.videoHeight;
+  video.style.width = `${natW}px`;
+  video.style.height = `${natH}px`;
+  resetZoom();
+  video.classList.add("loaded");
+  video.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
+  zoomControls.classList.add("hidden");
+  videoControls.classList.remove("hidden");
+  noImageEl.style.display = "none";
+  seekSlider.max = String(video.duration || 0);
+  updateVideoUi();
+  showFileInfo(filePath);
+
+  video.play().catch(() => updateVideoUi());
+}
+
 async function displayImage(filePath) {
   const token = ++loadToken;
   const displayPath = await invoke("get_display_path", { filePath });
@@ -70,17 +200,9 @@ async function displayImage(filePath) {
 
   // Crossfade: a copy of the outgoing photo fades out underneath while the
   // new one fades in on top.
-  removeGhosts();
-  const hadPhoto = photo.classList.contains("loaded");
-  if (hadPhoto) {
-    const ghost = photo.cloneNode(false);
-    ghost.removeAttribute("id");
-    ghost.classList.add("ghost");
-    container.insertBefore(ghost, photo);
-    ghost
-      .animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: "forwards" })
-      .finished.then(() => ghost.remove(), () => {});
-  }
+  fadeOutPhoto();
+  stopVideo();
+  media = photo;
 
   photo.style.opacity = "0";
   photo.src = url;
@@ -100,12 +222,193 @@ async function displayImage(filePath) {
   photo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
   zoomControls.classList.remove("hidden");
   noImageEl.style.display = "none";
-
-  const name = getBasename(filePath);
-  filenameEl.textContent = name;
-  counterEl.textContent = `${currentIndex + 1} / ${images.length}`;
-  document.title = `${name} — Rove PhotoViewer`;
+  showFileInfo(filePath);
 }
+
+// --- Video playback ---
+
+const SPEEDS = [2, 1.5, 1, 0.75, 0.5, 0.25, 0.1];
+const FRAME_STEP = 1 / 30; // the real frame rate isn't exposed to the page
+let playbackRate = 1; // kept across videos, so a whole folder can be reviewed slowed down
+let scrubbing = false;
+let resumeAfterScrub = false;
+
+function formatTime(t) {
+  if (!Number.isFinite(t)) t = 0;
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = (t % 60).toFixed(1).padStart(4, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+function formatSpeed(rate) {
+  return `${rate}\u00d7`;
+}
+
+function updateVideoUi() {
+  if (!scrubbing) seekSlider.value = String(video.currentTime);
+  timeLabel.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
+  videoControls.classList.toggle("playing", !video.paused);
+  speedBtn.textContent = formatSpeed(playbackRate);
+  speedBtn.classList.toggle("changed", playbackRate !== 1);
+}
+
+// Keep the slider and time moving smoothly while playing (timeupdate alone
+// only fires a few times a second).
+function tick() {
+  if (video.paused || !video.classList.contains("loaded")) return;
+  updateVideoUi();
+  requestAnimationFrame(tick);
+}
+
+video.addEventListener("play", () => {
+  updateVideoUi();
+  requestAnimationFrame(tick);
+});
+for (const type of ["pause", "ended", "seeked", "timeupdate", "durationchange"]) {
+  video.addEventListener(type, () => {
+    if (type === "durationchange") seekSlider.max = String(video.duration || 0);
+    if (video.classList.contains("loaded")) updateVideoUi();
+  });
+}
+
+function togglePlay() {
+  if (media !== video) return;
+  if (video.paused) {
+    video.play().catch(() => {});
+  } else {
+    video.pause();
+  }
+}
+
+function stepFrame(direction) {
+  if (media !== video) return;
+  video.pause();
+  video.currentTime = Math.min(
+    video.duration || 0,
+    Math.max(0, video.currentTime + direction * FRAME_STEP)
+  );
+}
+
+function setSpeed(rate) {
+  playbackRate = rate;
+  video.playbackRate = rate;
+  updateVideoUi();
+}
+
+function stepSpeed(direction) {
+  // SPEEDS runs fastest to slowest
+  const i = SPEEDS.indexOf(playbackRate);
+  const next = SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, i - direction))];
+  setSpeed(next);
+  showToast(`Speed ${formatSpeed(next)}`, 800);
+}
+
+for (const rate of SPEEDS) {
+  const item = document.createElement("button");
+  item.type = "button";
+  item.textContent = formatSpeed(rate);
+  item.dataset.rate = String(rate);
+  item.addEventListener("click", () => {
+    setSpeed(rate);
+    closeSpeedMenu();
+  });
+  speedMenu.appendChild(item);
+}
+
+function closeSpeedMenu() {
+  speedMenu.classList.add("hidden");
+}
+
+speedBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  speedBtn.blur();
+  const opening = speedMenu.classList.contains("hidden");
+  speedMenu.classList.toggle("hidden");
+  if (opening) {
+    for (const item of speedMenu.children) {
+      item.classList.toggle("current", Number(item.dataset.rate) === playbackRate);
+    }
+  }
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest("#speed-wrap")) closeSpeedMenu();
+});
+
+playBtn.addEventListener("click", () => {
+  togglePlay();
+  playBtn.blur();
+});
+
+// Pause while dragging the slider, then pick up again where it was released.
+seekSlider.addEventListener("pointerdown", () => {
+  scrubbing = true;
+  resumeAfterScrub = !video.paused;
+  video.pause();
+});
+seekSlider.addEventListener("input", () => {
+  video.currentTime = Number(seekSlider.value);
+  timeLabel.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
+});
+function endScrub() {
+  seekSlider.blur(); // leave the arrow keys for navigation
+  if (!scrubbing) return;
+  scrubbing = false;
+  if (resumeAfterScrub) video.play().catch(() => {});
+  resumeAfterScrub = false;
+}
+seekSlider.addEventListener("change", endScrub);
+seekSlider.addEventListener("pointerup", endScrub);
+seekSlider.addEventListener("pointercancel", endScrub);
+
+function hexEncode(text) {
+  return Array.from(new TextEncoder().encode(text), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+let savingShot = false;
+
+// Save the current frame, at the video's full resolution, as a PNG next to the video.
+async function saveScreenshot() {
+  if (media !== video || savingShot || !video.videoWidth) return;
+  const videoPath = images[currentIndex];
+  savingShot = true;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    flashEl.animate([{ opacity: 0.6 }, { opacity: 0 }], { duration: 250, easing: "ease-out" });
+
+    const blob = await new Promise((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encoding failed"))), "image/png")
+    );
+    const data = new Uint8Array(await blob.arrayBuffer());
+    const savedPath = await invoke("save_screenshot", data, {
+      headers: {
+        "x-video-path": hexEncode(videoPath),
+        "x-time-ms": String(Math.round(video.currentTime * 1000)),
+      },
+    });
+    showToast(`Saved ${getBasename(savedPath)}`);
+
+    // Pick the new file up in the folder list without moving off the video.
+    if (images[currentIndex] === videoPath) {
+      images = await invoke("get_images_in_folder", { folder: getFolder(videoPath) });
+      const i = images.indexOf(videoPath);
+      if (i !== -1) currentIndex = i;
+      counterEl.textContent = `${currentIndex + 1} / ${images.length}`;
+    }
+  } catch (err) {
+    showToast(`Could not save screenshot: ${err}`);
+  } finally {
+    savingShot = false;
+  }
+}
+
+shotBtn.addEventListener("click", () => {
+  shotBtn.blur();
+  saveScreenshot();
+});
 
 // --- Zoom & pan ---
 
@@ -133,7 +436,7 @@ function clampPan() {
 
 function applyTransform() {
   clampPan();
-  photo.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+  media.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
 
   const lo = minScale();
   const hi = maxScale();
@@ -301,10 +604,10 @@ async function navigate(delta) {
   if (images.length === 0) return;
   currentIndex = ((currentIndex + delta) % images.length + images.length) % images.length;
   try {
-    await displayImage(images[currentIndex]);
+    await displayMedia(images[currentIndex]);
     prefetchUpcoming();
-  } catch {
-    showToast("Failed to load image");
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : "Failed to load file");
   }
 }
 
@@ -316,20 +619,27 @@ async function trashCurrent() {
 
   images.splice(currentIndex, 1);
 
+  // A playing video keeps reading its file; release it first.
+  const wasVideo = media === video;
+  if (wasVideo) stopVideo();
+  const putBack = (message) => {
+    images.splice(currentIndex, 0, pathToDelete);
+    showToast(message);
+    if (wasVideo) displayMedia(pathToDelete).catch(() => {});
+  };
+
   try {
     // Backup the file before trashing
     await invoke("backup_file", { path: pathToDelete });
   } catch (err) {
-    images.splice(currentIndex, 0, pathToDelete);
-    showToast(`Could not backup file: ${err}`);
+    putBack(`Could not backup file: ${err}`);
     return;
   }
 
   try {
     await invoke("trash_file", { path: pathToDelete });
   } catch (err) {
-    images.splice(currentIndex, 0, pathToDelete);
-    showToast(`Could not delete: ${err}`);
+    putBack(`Could not delete: ${err}`);
     return;
   }
 
@@ -340,15 +650,7 @@ async function trashCurrent() {
   showToast(`Moved to trash: ${name}`);
 
   if (images.length === 0) {
-    loadToken++;
-    removeGhosts();
-    photo.classList.remove("loaded");
-    photo.src = "";
-    zoomControls.classList.add("hidden");
-    filenameEl.textContent = "";
-    counterEl.textContent = "";
-    noImageEl.style.display = "block";
-    document.title = "Rove PhotoViewer";
+    showNothing();
     currentIndex = -1;
     return;
   }
@@ -358,10 +660,10 @@ async function trashCurrent() {
   }
 
   try {
-    await displayImage(images[currentIndex]);
+    await displayMedia(images[currentIndex]);
     prefetchUpcoming();
-  } catch {
-    showToast("Failed to load next image");
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : "Failed to load next file");
   }
 }
 
@@ -384,7 +686,7 @@ async function undo() {
     
     if (restoredIndex !== -1) {
       currentIndex = restoredIndex;
-      await displayImage(images[currentIndex]);
+      await displayMedia(images[currentIndex]);
       prefetchUpcoming();
       showToast(`Restored: ${name}`);
     } else {
@@ -404,8 +706,27 @@ document.addEventListener("keydown", async (e) => {
   if ((e.ctrlKey || e.metaKey) && ["+", "=", "-", "_", "0"].includes(e.key)) {
     e.preventDefault();
   }
+  // Frame stepping repeats while the key is held
+  if (e.key === "," || e.key === ".") {
+    stepFrame(e.key === "," ? -1 : 1);
+    return;
+  }
   if (e.repeat) return;
   switch (e.key) {
+    case " ":
+      e.preventDefault();
+      togglePlay();
+      break;
+    case "[":
+      if (media === video) stepSpeed(-1);
+      break;
+    case "]":
+      if (media === video) stepSpeed(1);
+      break;
+    case "s":
+    case "S":
+      if (!e.ctrlKey && !e.metaKey) saveScreenshot();
+      break;
     case "ArrowRight":
     case "ArrowDown":
       e.preventDefault();
@@ -437,6 +758,10 @@ document.addEventListener("keydown", async (e) => {
       }
       break;
     case "Escape":
+      if (!speedMenu.classList.contains("hidden")) {
+        closeSpeedMenu();
+        break;
+      }
       invoke("cleanup_temp_files").catch(() => {});
       await getCurrentWindow().close();
       break;
@@ -479,10 +804,10 @@ async function initialize() {
   if (currentIndex === -1) currentIndex = 0;
 
   try {
-    await displayImage(images[currentIndex]);
+    await displayMedia(images[currentIndex]);
     prefetchUpcoming();
-  } catch {
-    showToast("Failed to load image");
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : "Failed to load file");
   }
 }
 

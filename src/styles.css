@@ -48,6 +48,29 @@ body {
   display: block;
 }
 
+#video {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  max-height: none;
+  transform-origin: 0 0;
+  display: none;
+}
+
+#video.loaded {
+  display: block;
+}
+
+/* Brief white flash when a screenshot is taken */
+#flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Outgoing photo during a crossfade; keeps the inline size/transform it was cloned with */
 .ghost {
   position: absolute;
@@ -135,6 +158,111 @@ body {
   width: 42px;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+#video-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 2 1 0;
+  min-width: 0;
+  margin: 0 16px;
+}
+
+#video-controls.hidden {
+  display: none;
+}
+
+#video-controls button {
+  height: 20px;
+  min-width: 20px;
+  padding: 0 3px;
+  background: none;
+  border: none;
+  border-radius: 3px;
+  color: #aaa;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#video-controls button:hover {
+  background-color: #2a2a2a;
+  color: #e0e0e0;
+}
+
+#video-controls svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+#play-btn .icon-pause,
+#video-controls.playing #play-btn .icon-play {
+  display: none;
+}
+
+#video-controls.playing #play-btn .icon-pause {
+  display: block;
+}
+
+#seek-slider {
+  flex: 1;
+  min-width: 60px;
+  height: 4px;
+  accent-color: #5c9fff;
+  cursor: pointer;
+}
+
+#time-label {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+#speed-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+#speed-btn {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Highlight a non-normal speed so it's obvious the video is slowed down */
+#speed-btn.changed {
+  color: #5c9fff;
+}
+
+#speed-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  z-index: 10;
+}
+
+#speed-menu.hidden {
+  display: none;
+}
+
+#speed-menu button {
+  width: 56px;
+  height: 24px;
+}
+
+#speed-menu button.current {
+  color: #5c9fff;
 }
 
 #right-section {

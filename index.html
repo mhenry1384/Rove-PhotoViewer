@@ -10,6 +10,8 @@
     <div id="app">
       <div id="image-container">
         <img id="photo" alt="" draggable="false" />
+        <video id="video" crossorigin="anonymous" preload="auto" playsinline disablepictureinpicture></video>
+        <div id="flash"></div>
       </div>
       <div id="info-bar">
         <span id="filename"></span>
@@ -19,6 +21,21 @@
           <button id="zoom-in" type="button" title="Zoom in">+</button>
           <span id="zoom-label"></span>
         </div>
+        <div id="video-controls" class="hidden">
+          <button id="play-btn" type="button" title="Play / pause (Space)">
+            <svg class="icon-play" viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z" /></svg>
+            <svg class="icon-pause" viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" /></svg>
+          </button>
+          <input id="seek-slider" type="range" min="0" max="0" step="any" value="0" title="Seek" />
+          <span id="time-label"></span>
+          <div id="speed-wrap">
+            <button id="speed-btn" type="button" title="Playback speed ([ and ])">1&times;</button>
+            <div id="speed-menu" class="hidden"></div>
+          </div>
+          <button id="shot-btn" type="button" title="Save a screenshot of this frame next to the video (S)">
+            <svg viewBox="0 0 16 16"><path d="M5.5 2.5 4.5 4H2.5a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-2l-1-1.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /><circle cx="8" cy="8.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.2" /></svg>
+          </button>
+        </div>
         <div id="right-section">
           <a id="undo-link" href="#" class="hidden">undo</a>
           <span id="counter"></span>
@@ -27,8 +44,8 @@
       </div>
       <div id="no-image">
         <div class="no-image-icon">&#128444;</div>
-        <p>No image open</p>
-        <p class="hint">Open a JPG, PNG, HEIC, or GIF file with this application</p>
+        <p>No photo or video open</p>
+        <p class="hint">Open a JPG, PNG, HEIC, GIF, or MP4 file with this application</p>
       </div>
     </div>
     <div id="toast" class="toast"></div>

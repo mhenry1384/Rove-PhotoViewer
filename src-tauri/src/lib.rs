@@ -165,6 +165,7 @@ fn get_initial_file(state: State<AppState>) -> Option<String> {
     state.initial_file.lock().unwrap().clone()
 }
 
+// Returns every photo and video the viewer can show in `folder`.
 #[tauri::command]
 fn get_images_in_folder(folder: String) -> Vec<String> {
     let path = Path::new(&folder);
@@ -178,7 +179,10 @@ fn get_images_in_folder(folder: String) -> Vec<String> {
             }
             if let Some(ext) = p.extension() {
                 let ext = ext.to_string_lossy().to_lowercase();
-                if matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif" | "heic" | "heif") {
+                if matches!(
+                    ext.as_str(),
+                    "jpg" | "jpeg" | "png" | "webp" | "gif" | "heic" | "heif" | "mp4"
+                ) {
                     if let Some(s) = p.to_str() {
                         images.push(s.to_string());
                     }
@@ -276,6 +280,86 @@ fn restore_file(path: String) -> Result<(), String> {
     Ok(())
 }
 
+// Saves a PNG frame grab (sent as the raw request body) next to the video,
+// named after the video and the frame's time, e.g. "clip 1m05.250s.png".
+// Headers: x-video-path (hex-encoded UTF-8, since headers must be ASCII) and
+// x-time-ms. Returns the saved file's path.
+#[tauri::command]
+fn save_screenshot(request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    use std::io::Write;
+
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("expected raw image data".into());
+    };
+    let header = |name: &str| -> Result<String, String> {
+        request
+            .headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned)
+            .ok_or_else(|| format!("missing {name} header"))
+    };
+    let video_path = decode_hex_utf8(&header("x-video-path")?)?;
+    let time_ms: u64 = header("x-time-ms")?
+        .parse()
+        .map_err(|e| format!("bad x-time-ms: {e}"))?;
+
+    let video = Path::new(&video_path);
+    let dir = video.parent().ok_or("video has no folder")?;
+    let stem = video
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "screenshot".into());
+    let label = format_frame_time(time_ms);
+
+    for n in 1u32.. {
+        let name = if n == 1 {
+            format!("{stem} {label}.png")
+        } else {
+            format!("{stem} {label} ({n}).png")
+        };
+        let path = dir.join(name);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                file.write_all(data).map_err(|e| e.to_string())?;
+                return Ok(path.to_string_lossy().into_owned());
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    unreachable!()
+}
+
+fn decode_hex_utf8(hex: &str) -> Result<String, String> {
+    if hex.len() % 2 != 0 || !hex.is_ascii() {
+        return Err("bad hex string".into());
+    }
+    let bytes = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16))
+        .collect::<Result<Vec<u8>, _>>()
+        .map_err(|e| e.to_string())?;
+    String::from_utf8(bytes).map_err(|e| e.to_string())
+}
+
+// "0m05.250s", "12m30.000s", "1h02m05.250s" (no colons: they aren't allowed in Windows file names).
+fn format_frame_time(ms: u64) -> String {
+    let h = ms / 3_600_000;
+    let m = ms / 60_000 % 60;
+    let s = ms / 1000 % 60;
+    let frac = ms % 1000;
+    if h > 0 {
+        format!("{h}h{m:02}m{s:02}.{frac:03}s")
+    } else {
+        format!("{m}m{s:02}.{frac:03}s")
+    }
+}
+
 fn backup_path_for(original: &str) -> Result<String, String> {
     let dir = ensure_temp_dir()?;
     let mut hasher = DefaultHasher::new();
@@ -307,6 +391,7 @@ pub fn run() {
             trash_file,
             backup_file,
             restore_file,
+            save_screenshot,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -327,6 +412,12 @@ mod tests {
             natural_cmp("IMG_20260620_214249.heic", "IMG_20260620_214249 (1).heic"),
             Ordering::Greater
         );
+    }
+
+    #[test]
+    fn frame_time_labels() {
+        assert_eq!(super::format_frame_time(5_250), "0m05.250s");
+        assert_eq!(super::format_frame_time(3_725_004), "1h02m05.004s");
     }
 
     #[test]

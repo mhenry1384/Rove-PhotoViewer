@@ -4,7 +4,7 @@ Read and follow the shared rules in [../../dotfiles/AGENTS.md](../../dotfiles/AG
 
 ## What this is
 
-A Windows desktop photo viewer built with Tauri v2 (Rust backend) + Vite (vanilla JS frontend, no framework). It's meant to replace the default Windows Photo Viewer: it's registered as the file-association handler for JPG/PNG/GIF/WebP/HEIC, opens directly to the double-clicked image, and lets you arrow through the rest of that folder.
+A Windows desktop photo viewer built with Tauri v2 (Rust backend) + Vite (vanilla JS frontend, no framework). It's meant to replace the default Windows Photo Viewer: it's registered as the file-association handler for JPG/PNG/GIF/WebP/HEIC (and MP4 video), opens directly to the double-clicked file, and lets you arrow through the rest of that folder.
 
 ## Commands
 
@@ -23,28 +23,35 @@ Do release builds with `pnpm release` ([scripts/release.ps1](scripts/release.ps1
 
 ### The release exe *is* the installed app
 
-The user's Start menu shortcut (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Rove PhotoViewer.lnk`) and the file-association open commands (`HKCU\Software\Classes\{JPEG,PNG,GIF,WebP,HEIC} Image\shell\open\command`, plus `Applications\photo-viewer.exe`) point directly at `src-tauri\target\release\photo-viewer.exe`, so every release build immediately becomes the app they use. Windows locks a running exe, so a build fails if a viewer is open. `pnpm release` handles that: it closes any running instance of that exe, builds, then relaunches each closed instance with the same file it had open. Running an installer would repoint the shortcut and associations back at `%LOCALAPPDATA%\Rove PhotoViewer\`, which is one more reason not to run installers.
+The user's Start menu shortcut (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Rove PhotoViewer.lnk`) and the file-association open commands (`HKCU\Software\Classes\{JPEG,PNG,GIF,WebP,HEIC} Image\shell\open\command`, `MP4 Video\shell\open\command`, plus `Applications\photo-viewer.exe`) point directly at `src-tauri\target\release\photo-viewer.exe`, so every release build immediately becomes the app they use. Windows locks a running exe, so a build fails if a viewer is open. `pnpm release` handles that: it closes any running instance of that exe, builds, then relaunches each closed instance with the same file it had open. Running an installer would repoint the shortcut and associations back at `%LOCALAPPDATA%\Rove PhotoViewer\`, which is one more reason not to run installers.
 
 ### Versioning
 
 Version scheme: single integer (`vN`, stored as `N.0.0`); the frontend displays only the major component. Bump with `pnpm bump-version`, which keeps `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` in sync.
 
-### Important: file associations only update via the installer
+### File associations: `scripts/register.ps1`
 
-`bundle.fileAssociations` in `src-tauri/tauri.conf.json` is only written to the Windows registry when the generated installer is *run* — `cargo build` or `pnpm tauri dev` never touch it. If you add/change an extension association, you must `pnpm tauri build` and then actually run the resulting `Rove PhotoViewer_*-setup.exe` (or `.msi`) for Explorer's right-click "Open with" list to reflect it.
+`bundle.fileAssociations` in `src-tauri/tauri.conf.json` is only written to the registry when a generated installer is *run*, and we don't run installers. Instead, [scripts/register.ps1](scripts/register.ps1) writes the same ProgIds (`JPEG Image`, ..., `MP4 Video`), `OpenWithProgids`, `Applications\photo-viewer.exe\SupportedTypes` and a `RegisteredApplications` entry into HKCU, all pointing at the release exe. When you add a file type, add it to both `tauri.conf.json` and the script, then re-run the script (`powershell -ExecutionPolicy Bypass -File scripts\register.ps1`).
 
 ## Architecture
 
-**Frontend** (`src/main.js`, vanilla JS, single file, no framework): renders one `<img>` and a filename/counter info bar (markup in `index.html`, styles in `src/styles.css`). All backend interaction goes through `invoke()`/`convertFileSrc()` from `@tauri-apps/api`.
+**Frontend** (`src/main.js`, vanilla JS, single file, no framework): renders one `<img>` or `<video>` (whichever `media` points at; zoom/pan applies to it) and a filename/counter info bar (markup in `index.html`, styles in `src/styles.css`). All backend interaction goes through `invoke()`/`convertFileSrc()` from `@tauri-apps/api`.
 
 **Backend** (`src-tauri/src/`): `main.rs` is a one-line entry point that calls `photo_viewer_lib::run()`; almost all logic lives in `lib.rs` (the crate is named `photo_viewer_lib` and built as `staticlib`/`cdylib`/`rlib`).
 
 ### Startup / navigation flow
 
 - Windows passes the double-clicked file path as `argv[1]`. `run()` reads this once at startup into `AppState.initial_file`.
-- Frontend calls `get_initial_file` once, then `get_images_in_folder(folder)` to get every JPG/PNG/GIF/WebP/HEIC/HEIF sibling in that same directory, sorted case-insensitively — this list (`images` in `main.js`) is the whole navigation model.
+- Frontend calls `get_initial_file` once, then `get_images_in_folder(folder)` to get every JPG/PNG/GIF/WebP/HEIC/HEIF/MP4 sibling in that same directory, sorted case-insensitively — this list (`images` in `main.js`) is the whole navigation model.
 - Arrow keys call `navigate(delta)`, which wraps the index modulo `images.length` in both directions.
 - Delete calls `trash_file` (via the `trash` crate — recoverable, not a permanent delete) and reindexes; Escape calls `cleanup_temp_files` then closes the window (`core:window:allow-close` permission, granted in `src-tauri/capabilities/default.json`).
+
+### Video (MP4)
+
+- Played by WebView2's own `<video>` straight from the asset protocol (which handles range requests), so only codecs WebView2 decodes work: H.264 always; HEVC only if the machine has HEVC Video Extensions / hardware support.
+- The info bar swaps the zoom controls for video controls: play/pause, seek slider, speed menu (`SPEEDS`, kept across videos for the session) and a screenshot button. Keys: Space play/pause, `,`/`.` frame step (1/30 s; the real frame rate isn't exposed), `[`/`]` speed, `S` screenshot.
+- Screenshots: the frame is drawn to a canvas at full resolution and PNG-encoded in JS, then sent as a raw IPC body to `save_screenshot`, which writes `<video stem> <time>.png` next to the video. The `<video>` needs `crossorigin="anonymous"` (the asset protocol sends CORS headers) or the canvas is tainted and can't be exported.
+- `additionalBrowserArgs` in `tauri.conf.json` adds `--autoplay-policy=no-user-gesture-required` so a double-clicked video starts with sound; it replaces wry's default args, so keep those (`--disable-features=...`) in the string too.
 
 ### HEIC/HEIF support
 
