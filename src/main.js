@@ -163,7 +163,7 @@ async function displayVideo(filePath) {
   video.src = convertFileSrc(filePath);
   await waitForVideo();
   if (token !== loadToken) return;
-  video.playbackRate = playbackRate;
+  applySpeed();
 
   fadeOutPhoto();
   hidePhoto();
@@ -296,9 +296,15 @@ function stepFrame(direction) {
   );
 }
 
+// Slowed-down audio is just a drawn-out drone, so slow playback is silent.
+function applySpeed() {
+  video.playbackRate = playbackRate;
+  video.muted = playbackRate < 1;
+}
+
 function setSpeed(rate) {
   playbackRate = rate;
-  video.playbackRate = rate;
+  applySpeed();
   updateVideoUi();
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "photo-viewer",
-  "version": "8.0.0",
+  "version": "9.0.0",
   "description": "A fast photo viewer and video player for JPG, PNG, HEIC, GIF, and MP4 files",
   "scripts": {
     "dev": "vite",
