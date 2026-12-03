@@ -27,6 +27,7 @@ const playBtn = document.getElementById("play-btn");
 const seekSlider = document.getElementById("seek-slider");
 const timeLabel = document.getElementById("time-label");
 const speedBtn = document.getElementById("speed-btn");
+const speedLabel = document.getElementById("speed-label");
 const speedMenu = document.getElementById("speed-menu");
 const shotBtn = document.getElementById("shot-btn");
 
@@ -227,6 +228,7 @@ async function displayImage(filePath) {
 
 // --- Video playback ---
 
+// Fastest to slowest, as listed in the menu
 const SPEEDS = [2, 1.5, 1, 0.75, 0.5, 0.25, 0.1];
 const FRAME_STEP = 1 / 30; // the real frame rate isn't exposed to the page
 let playbackRate = 1; // kept across videos, so a whole folder can be reviewed slowed down
@@ -245,11 +247,15 @@ function formatSpeed(rate) {
   return `${rate}\u00d7`;
 }
 
+function menuLabel(rate) {
+  return rate === 1 ? "1\u00d7 Normal" : formatSpeed(rate);
+}
+
 function updateVideoUi() {
   if (!scrubbing) seekSlider.value = String(video.currentTime);
   timeLabel.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
   videoControls.classList.toggle("playing", !video.paused);
-  speedBtn.textContent = formatSpeed(playbackRate);
+  speedLabel.textContent = formatSpeed(playbackRate);
   speedBtn.classList.toggle("changed", playbackRate !== 1);
 }
 
@@ -305,9 +311,10 @@ function stepSpeed(direction) {
 }
 
 for (const rate of SPEEDS) {
+  if (rate === 1) speedMenu.appendChild(document.createElement("hr"));
   const item = document.createElement("button");
   item.type = "button";
-  item.textContent = formatSpeed(rate);
+  item.textContent = menuLabel(rate);
   item.dataset.rate = String(rate);
   item.addEventListener("click", () => {
     setSpeed(rate);
@@ -318,6 +325,7 @@ for (const rate of SPEEDS) {
 
 function closeSpeedMenu() {
   speedMenu.classList.add("hidden");
+  speedBtn.classList.remove("open");
 }
 
 speedBtn.addEventListener("click", (e) => {
@@ -325,8 +333,9 @@ speedBtn.addEventListener("click", (e) => {
   speedBtn.blur();
   const opening = speedMenu.classList.contains("hidden");
   speedMenu.classList.toggle("hidden");
+  speedBtn.classList.toggle("open", opening);
   if (opening) {
-    for (const item of speedMenu.children) {
+    for (const item of speedMenu.querySelectorAll("button")) {
       item.classList.toggle("current", Number(item.dataset.rate) === playbackRate);
     }
   }

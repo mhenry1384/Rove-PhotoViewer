@@ -227,8 +227,22 @@ body {
   flex-shrink: 0;
 }
 
-#speed-btn {
+#video-controls #speed-btn {
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid #3a3a3a;
   font-variant-numeric: tabular-nums;
+}
+
+#video-controls #speed-btn svg.chevron {
+  width: 9px;
+  height: 9px;
+  fill: none;
+}
+
+#video-controls #speed-btn.open {
+  background-color: #2a2a2a;
+  color: #e0e0e0;
 }
 
 /* Highlight a non-normal speed so it's obvious the video is slowed down */
@@ -256,9 +270,25 @@ body {
   display: none;
 }
 
-#speed-menu button {
-  width: 56px;
-  height: 24px;
+#speed-menu .menu-title {
+  padding: 4px 10px 6px;
+  font-size: 11px;
+  color: #666;
+  white-space: nowrap;
+}
+
+#speed-menu hr {
+  border: none;
+  border-top: 1px solid #2e2e2e;
+  margin: 3px 4px;
+}
+
+#video-controls #speed-menu button {
+  width: 100%;
+  height: 26px;
+  padding: 0 10px;
+  justify-content: flex-start;
+  white-space: nowrap;
 }
 
 #speed-menu button.current {
