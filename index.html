@@ -20,6 +20,9 @@
           <input id="zoom-slider" type="range" min="0" max="1000" value="0" title="Zoom" />
           <button id="zoom-in" type="button" title="Zoom in">+</button>
           <span id="zoom-label"></span>
+          <button id="print-btn" type="button" title="Print (Ctrl+P)">
+            <svg viewBox="0 0 16 16"><path d="M4.5 6V1.5h7V6M4.5 11.5h-2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-2M4.5 9.5h7v5h-7z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg>
+          </button>
         </div>
         <div id="video-controls" class="hidden">
           <button id="play-btn" type="button" title="Play / pause (Space)">
@@ -50,10 +53,13 @@
       <div id="no-image">
         <div class="no-image-icon">&#128444;</div>
         <p>No photo or video open</p>
-        <p class="hint">Open a JPG, PNG, HEIC, GIF, or MP4 file with this application</p>
+        <p class="hint">Open a JPG, PNG, WebP, AVIF, HEIC, GIF, or MP4 file with this application</p>
       </div>
     </div>
     <div id="toast" class="toast"></div>
+    <!-- Only shown when printing: the whole photo, fitted to the page -->
+    <img id="print-image" alt="" />
+    <style id="print-page-style"></style>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

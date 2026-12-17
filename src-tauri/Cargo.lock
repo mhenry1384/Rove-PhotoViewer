@@ -2378,7 +2378,7 @@ dependencies = [
 
 [[package]]
 name = "photo-viewer"
-version = "10.0.0"
+version = "11.0.0"
 dependencies = [
  "image",
  "serde",

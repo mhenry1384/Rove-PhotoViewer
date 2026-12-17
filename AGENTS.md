@@ -45,6 +45,7 @@ Version scheme: single integer (`vN`, stored as `N.0.0`); the frontend displays 
 - Frontend calls `get_initial_file` once, then `get_images_in_folder(folder)` to get every JPG/PNG/GIF/WebP/AVIF/HEIC/HEIF/MP4 sibling in that same directory, sorted case-insensitively — this list (`images` in `main.js`) is the whole navigation model.
 - Arrow keys call `navigate(delta)`, which wraps the index modulo `images.length` in both directions.
 - Delete calls `trash_file` (via the `trash` crate — recoverable, not a permanent delete) and reindexes; Escape calls `cleanup_temp_files` then closes the window (`core:window:allow-close` permission, granted in `src-tauri/capabilities/default.json`).
+- Ctrl+P / the printer button (photos only) prints through WebView2's own print preview (`window.print()`). The page itself is hidden in `@media print`; only `#print-image`, a copy of the displayed photo fitted to the page, prints, and `printPhoto` sets `@page` to landscape or portrait to match the photo. HEIC prints from its 2048px converted JPEG.
 
 ### Video (MP4)
 

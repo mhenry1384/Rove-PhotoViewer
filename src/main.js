@@ -30,6 +30,9 @@ const speedBtn = document.getElementById("speed-btn");
 const speedLabel = document.getElementById("speed-label");
 const speedMenu = document.getElementById("speed-menu");
 const shotBtn = document.getElementById("shot-btn");
+const printBtn = document.getElementById("print-btn");
+const printImage = document.getElementById("print-image");
+const printPageStyle = document.getElementById("print-page-style");
 
 // The element currently on screen (the <img> or the <video>); zoom and pan
 // apply to whichever it is.
@@ -425,6 +428,29 @@ shotBtn.addEventListener("click", () => {
   saveScreenshot();
 });
 
+// --- Printing ---
+
+// Print the whole photo (whatever the zoom), fitted to the page, with the page
+// turned to match the photo's shape. Opens WebView2's print preview dialog.
+async function printPhoto() {
+  if (media !== photo || !photo.classList.contains("loaded")) return;
+  printImage.src = photo.src;
+  try {
+    await printImage.decode();
+  } catch {
+    showToast("Could not prepare the photo for printing");
+    return;
+  }
+  const orientation = natW > natH ? "landscape" : "portrait";
+  printPageStyle.textContent = `@page { size: ${orientation}; margin: 0.5in; }`;
+  window.print();
+}
+
+printBtn.addEventListener("click", () => {
+  printBtn.blur();
+  printPhoto();
+});
+
 // --- Zoom & pan ---
 
 // The smallest allowed scale is the one where the whole photo just fits, so
@@ -764,6 +790,13 @@ document.addEventListener("keydown", async (e) => {
       break;
     case "0":
       if (natW) resetZoom();
+      break;
+    case "p":
+    case "P":
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault(); // replace WebView2's own print-the-page with ours
+        await printPhoto();
+      }
       break;
     case "z":
     case "Z":
