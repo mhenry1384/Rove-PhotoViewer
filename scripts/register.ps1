@@ -14,6 +14,7 @@ $types = @(
   @{ ProgId = "JPEG Image"; Description = "JPEG Image File"; Exts = @(".jpg", ".jpeg") },
   @{ ProgId = "PNG Image"; Description = "PNG Image File"; Exts = @(".png") },
   @{ ProgId = "WebP Image"; Description = "WebP Image File"; Exts = @(".webp") },
+  @{ ProgId = "AVIF Image"; Description = "AVIF Image File"; Exts = @(".avif") },
   @{ ProgId = "GIF Image"; Description = "GIF Image File"; Exts = @(".gif") },
   @{ ProgId = "HEIC Image"; Description = "High Efficiency Image File"; Exts = @(".heic", ".heif") },
   @{ ProgId = "MP4 Video"; Description = "MP4 Video File"; Exts = @(".mp4") }

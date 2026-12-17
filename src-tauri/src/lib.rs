@@ -181,7 +181,7 @@ fn get_images_in_folder(folder: String) -> Vec<String> {
                 let ext = ext.to_string_lossy().to_lowercase();
                 if matches!(
                     ext.as_str(),
-                    "jpg" | "jpeg" | "png" | "webp" | "gif" | "heic" | "heif" | "mp4"
+                    "jpg" | "jpeg" | "png" | "webp" | "avif" | "gif" | "heic" | "heif" | "mp4"
                 ) {
                     if let Some(s) = p.to_str() {
                         images.push(s.to_string());

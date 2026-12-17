@@ -4,7 +4,7 @@ Read and follow the shared rules in [../../dotfiles/AGENTS.md](../../dotfiles/AG
 
 ## What this is
 
-A Windows desktop photo viewer built with Tauri v2 (Rust backend) + Vite (vanilla JS frontend, no framework). It's meant to replace the default Windows Photo Viewer: it's registered as the file-association handler for JPG/PNG/GIF/WebP/HEIC (and MP4 video), opens directly to the double-clicked file, and lets you arrow through the rest of that folder.
+A Windows desktop photo viewer built with Tauri v2 (Rust backend) + Vite (vanilla JS frontend, no framework). It's meant to replace the default Windows Photo Viewer: it's registered as the file-association handler for JPG/PNG/GIF/WebP/AVIF/HEIC (and MP4 video), opens directly to the double-clicked file, and lets you arrow through the rest of that folder.
 
 ## Commands
 
@@ -23,7 +23,7 @@ Do release builds with `pnpm release` ([scripts/release.ps1](scripts/release.ps1
 
 ### The release exe *is* the installed app
 
-The user's Start menu shortcut (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Rove PhotoViewer.lnk`) and the file-association open commands (`HKCU\Software\Classes\{JPEG,PNG,GIF,WebP,HEIC} Image\shell\open\command`, `MP4 Video\shell\open\command`, plus `Applications\photo-viewer.exe`) point directly at `src-tauri\target\release\photo-viewer.exe`, so every release build immediately becomes the app they use. Windows locks a running exe, so a build fails if a viewer is open. `pnpm release` handles that: it closes any running instance of that exe, builds, then relaunches each closed instance with the same file it had open. Running an installer would repoint the shortcut and associations back at `%LOCALAPPDATA%\Rove PhotoViewer\`, which is one more reason not to run installers.
+The user's Start menu shortcut (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Rove PhotoViewer.lnk`) and the file-association open commands (`HKCU\Software\Classes\{JPEG,PNG,GIF,WebP,AVIF,HEIC} Image\shell\open\command`, `MP4 Video\shell\open\command`, plus `Applications\photo-viewer.exe`) point directly at `src-tauri\target\release\photo-viewer.exe`, so every release build immediately becomes the app they use. Windows locks a running exe, so a build fails if a viewer is open. `pnpm release` handles that: it closes any running instance of that exe, builds, then relaunches each closed instance with the same file it had open. Running an installer would repoint the shortcut and associations back at `%LOCALAPPDATA%\Rove PhotoViewer\`, which is one more reason not to run installers.
 
 ### Versioning
 
@@ -42,7 +42,7 @@ Version scheme: single integer (`vN`, stored as `N.0.0`); the frontend displays 
 ### Startup / navigation flow
 
 - Windows passes the double-clicked file path as `argv[1]`. `run()` reads this once at startup into `AppState.initial_file`.
-- Frontend calls `get_initial_file` once, then `get_images_in_folder(folder)` to get every JPG/PNG/GIF/WebP/HEIC/HEIF/MP4 sibling in that same directory, sorted case-insensitively — this list (`images` in `main.js`) is the whole navigation model.
+- Frontend calls `get_initial_file` once, then `get_images_in_folder(folder)` to get every JPG/PNG/GIF/WebP/AVIF/HEIC/HEIF/MP4 sibling in that same directory, sorted case-insensitively — this list (`images` in `main.js`) is the whole navigation model.
 - Arrow keys call `navigate(delta)`, which wraps the index modulo `images.length` in both directions.
 - Delete calls `trash_file` (via the `trash` crate — recoverable, not a permanent delete) and reindexes; Escape calls `cleanup_temp_files` then closes the window (`core:window:allow-close` permission, granted in `src-tauri/capabilities/default.json`).
 
@@ -57,7 +57,7 @@ Version scheme: single integer (`vN`, stored as `N.0.0`); the frontend displays 
 
 WebView2 can't render HEIC natively, so it's decoded on the Rust side using the Windows Imaging Component (WIC) via the `windows` crate — this depends on the OS having the "HEIF Image Extensions" codec installed (present by default on most Windows 10/11 installs, but not guaranteed). The `image` crate is only used to re-encode the decoded pixels as JPEG, not to decode HEIC itself.
 
-- `get_display_path(file_path)` is the single chokepoint the frontend calls before displaying anything: for HEIC/HEIF it converts (or reuses a cached conversion) and returns a JPEG path; for everything else it returns the path unchanged.
+- `get_display_path(file_path)` is the single chokepoint the frontend calls before displaying anything: for HEIC/HEIF it converts (or reuses a cached conversion) and returns a JPEG path; for everything else it returns the path unchanged (WebView2 decodes JPG/PNG/GIF/WebP/AVIF itself).
 - Conversions are cached in a per-process temp directory (`%TEMP%\photo_viewer_<pid>`), keyed by a hash of the original file path (`temp_path_for`) — same source file never gets converted twice in one run.
 - Photos are downscaled to `HEIC_MAX_DIM` (2048px on the long edge) during decode to keep conversion fast on high-res sensor images.
 - `prefetch_display_paths` is called after every navigation with the next 10 images in the folder (see `PREFETCH_COUNT` in `main.js`); these are queued to a single dedicated background thread (`PREFETCH_TX`/`mpsc` channel) rather than converted inline, because concurrent WIC calls across threads are unsafe. On-demand conversion in `get_display_path` itself still runs synchronously on the invoking command thread.
